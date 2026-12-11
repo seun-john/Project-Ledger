@@ -7,11 +7,10 @@ import {
   computePaidPercent,
   computePaymentStatus,
 } from "@/lib/compute";
-import { TRACKER_CONFIG } from "@/config/tracker.config";
-import { formatDate, parseDateOnly, toDateInputValue, daysUntil } from "@/lib/dates";
+import { formatDate, parseDateOnly, toDateInputValue } from "@/lib/dates";
 import { formatMoney, toMinor } from "@/lib/money";
 import { getAppSettings } from "@/lib/server/settings";
-import type { CurrencySettings, DashboardMetrics, ProjectDTO } from "@/lib/types";
+import type { CurrencySettings, ProjectDTO } from "@/lib/types";
 
 export class NotFoundError extends Error {
   constructor(what = "Project") {
@@ -106,31 +105,6 @@ export async function listProjects(
       // Undated projects sort last rather than first.
       return (a.nextDeadline || "9999-99-99").localeCompare(b.nextDeadline || "9999-99-99");
     });
-}
-
-/** The four dashboard cards. Completed projects are excluded from all of them. */
-export function computeMetrics(
-  projects: ProjectDTO[],
-  currency: CurrencySettings,
-  now: Date = new Date(),
-): DashboardMetrics {
-  const active = projects.filter((p) => p.status !== "Completed");
-
-  // Overpayments on one project must not cancel out what another client owes.
-  const outstandingBalanceMinor = active.reduce((sum, p) => sum + Math.max(0, p.balanceMinor), 0);
-
-  const dueThisWeek = active.filter((p) => {
-    const days = daysUntil(parseDateOnly(p.nextDeadline), now);
-    return days !== null && days >= 0 && days <= TRACKER_CONFIG.dueThisWeekDays;
-  }).length;
-
-  return {
-    activeProjects: active.length,
-    outstandingBalanceMinor,
-    outstandingBalanceFmt: formatMoney(outstandingBalanceMinor, currency),
-    dueThisWeek,
-    overdue: active.filter((p) => p.status === "Overdue").length,
-  };
 }
 
 export interface ProjectInput {

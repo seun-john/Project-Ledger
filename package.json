@@ -13,6 +13,7 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
+    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./test/register.mjs --test \"test/**/*.test.*\"",
     "setup": "prisma generate && prisma db push && prisma db seed",
     "db:push": "prisma db push",
     "db:seed": "prisma db seed",
