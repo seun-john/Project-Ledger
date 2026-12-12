@@ -51,3 +51,20 @@ export function toStorableMinor(major: number, currency: CurrencySettings = DEFA
   if (Math.abs(minor) > MAX_STORABLE_MINOR) throw new AmountTooLargeError(currency);
   return minor;
 }
+
+/**
+ * Browser `pattern` for amount boxes: digits with optional comma or space
+ * thousands separators and a decimal point ("1,500,000", "250 000.50").
+ */
+export const AMOUNT_INPUT_PATTERN = "\\p{Sc}?\\s*\\d[\\d, ]*(\\.\\d+)?";
+
+/**
+ * Reads an amount the way people type it: "1,500,000", "250 000.50" or
+ * "₦12,000". Empty means 0; anything else that is not a plain non-negative
+ * number gives NaN so the form can refuse it rather than save 0.
+ */
+export function parseAmountInput(text: string): number {
+  const cleaned = text.trim().replace(/^\p{Sc}/u, "").replace(/[,\s]/g, "");
+  if (cleaned === "") return 0;
+  return /^\d+(\.\d+)?$/.test(cleaned) || /^\.\d+$/.test(cleaned) ? Number(cleaned) : NaN;
+}

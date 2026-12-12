@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { TRACKER_CONFIG } from "@/config/tracker.config";
-import { moneyInputStep, toMajor } from "@/lib/money";
+import { AMOUNT_INPUT_PATTERN, parseAmountInput, toMajor } from "@/lib/money";
 import type { CurrencySettings, ProjectDTO, StageDTO } from "@/lib/types";
 
 export interface ProjectFormValues {
@@ -60,7 +60,9 @@ export function ProjectFormModal({ mode, project, stages, currency, onSubmit, on
     if (submitting) return;
     setSubmitting(true);
     try {
-      await onSubmit({ ...values, totalFee: Number(values.totalFee) || 0 });
+      const totalFee = parseAmountInput(values.totalFee);
+      if (Number.isNaN(totalFee)) return;
+      await onSubmit({ ...values, totalFee });
     } finally {
       setSubmitting(false);
     }
@@ -133,9 +135,10 @@ export function ProjectFormModal({ mode, project, stages, currency, onSubmit, on
             <span className="field-label">Total fee ({currency.symbol})</span>
             <input
               className="input"
-              type="number"
-              min="0"
-              step={moneyInputStep(currency)}
+              type="text"
+              inputMode="decimal"
+              pattern={AMOUNT_INPUT_PATTERN}
+              title="Digits, optionally with commas, e.g. 1,500,000"
               value={values.totalFee}
               onChange={set("totalFee")}
             />

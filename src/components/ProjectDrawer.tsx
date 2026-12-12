@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { TRACKER_CONFIG } from "@/config/tracker.config";
-import { moneyInputStep } from "@/lib/money";
+import { AMOUNT_INPUT_PATTERN, parseAmountInput } from "@/lib/money";
 import { OverpaidBadge, PaymentBadge, StatusBadge } from "@/components/Badges";
 import type { CurrencySettings, ProjectDTO } from "@/lib/types";
 
@@ -69,7 +69,7 @@ export function ProjectDrawer({
 
   const submitPayment = async (event: React.FormEvent) => {
     event.preventDefault();
-    const value = Number(amount);
+    const value = parseAmountInput(amount);
     if (!Number.isFinite(value) || value <= 0) return;
 
     const ok = await onAddPayment({
@@ -219,9 +219,10 @@ export function ProjectDrawer({
             <input
               id="payment-amount"
               name="amount"
-              type="number"
-              min="0"
-              step={moneyInputStep(currency)}
+              type="text"
+              inputMode="decimal"
+              pattern={AMOUNT_INPUT_PATTERN}
+              title="Digits, optionally with commas, e.g. 1,500,000"
               className="input input--sm"
               value={amount}
               onChange={(e) => setAmount(e.target.value)}

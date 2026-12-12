@@ -4,7 +4,10 @@ import { TRACKER_CONFIG } from "../src/config/tracker.config";
 
 const prisma = new PrismaClient();
 const withDemo = process.argv.includes("--demo");
-const toMinor = (amount: number) => amount * TRACKER_CONFIG.defaultSettings.minorUnitsPerMajor;
+// Demo amounts are whole major units; they are converted with the factor saved
+// in settings (set in main) so demo data is right after a currency change.
+let minorUnitsPerMajor = TRACKER_CONFIG.defaultSettings.minorUnitsPerMajor;
+const toMinor = (amount: number) => Math.round(amount * minorUnitsPerMajor);
 
 function offsetDays(days: number): Date {
   const now = new Date();
@@ -104,7 +107,7 @@ const DEMO_PROJECTS = [
 ];
 
 async function main() {
-  await prisma.appSettings.upsert({
+  const settings = await prisma.appSettings.upsert({
     where: { id: "default" },
     update: {},
     create: {
@@ -118,6 +121,7 @@ async function main() {
       onboardingComplete: false,
     },
   });
+  minorUnitsPerMajor = settings.minorUnitsPerMajor;
 
   if ((await prisma.stage.count()) === 0) {
     await prisma.stage.createMany({
