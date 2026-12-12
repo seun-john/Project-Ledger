@@ -31,8 +31,17 @@ if not exist "prisma\dev.db" (
   if errorlevel 1 goto :failed
 )
 
-start "" cmd /c "timeout /t 5 /nobreak >nul && start http://localhost:3000"
-call npm run dev
+rem Run a production build, bound to this computer only (127.0.0.1), so other
+rem devices on the same Wi-Fi cannot reach the client data. The build is made
+rem once; delete the ".next" folder to rebuild after updating the app.
+if not exist ".next\BUILD_ID" (
+  echo Building the app. This takes a minute the first time...
+  call npm run build
+  if errorlevel 1 goto :failed
+)
+
+start "" cmd /c "timeout /t 5 /nobreak >nul && start http://127.0.0.1:3000"
+call npm start
 goto :end
 
 :failed

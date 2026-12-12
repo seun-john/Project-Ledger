@@ -1,5 +1,6 @@
 import { TRACKER_CONFIG } from "@/config/tracker.config";
 import { prisma } from "@/lib/prisma";
+import { planRescale } from "@/lib/rescale";
 import type { AppSettingsDTO } from "@/lib/types";
 
 const SETTINGS_ID = "default";
@@ -59,22 +60,24 @@ export async function saveAppSettings(input: SettingsInput): Promise<AppSettings
   const newFactor = input.minorUnitsPerMajor;
 
   await prisma.$transaction(async (tx) => {
-    // Preserve major-unit values when the storage factor changes.
+    // Preserve major-unit values when the storage factor changes. planRescale
+    // refuses (and the transaction rolls back) unless every amount converts
+    // exactly, so a paid project can never end up owing a rounding unit.
     if (oldFactor !== newFactor) {
       const projects = await tx.project.findMany({ select: { id: true, totalFeeMinor: true } });
-      for (const project of projects) {
-        await tx.project.update({
-          where: { id: project.id },
-          data: { totalFeeMinor: Math.round((project.totalFeeMinor / oldFactor) * newFactor) },
-        });
-      }
-
       const payments = await tx.payment.findMany({ select: { id: true, amountMinor: true } });
-      for (const payment of payments) {
-        await tx.payment.update({
-          where: { id: payment.id },
-          data: { amountMinor: Math.round((payment.amountMinor / oldFactor) * newFactor) },
-        });
+      const plan = planRescale(
+        { fees: projects.map((p) => p.totalFeeMinor), payments: payments.map((p) => p.amountMinor) },
+        oldFactor,
+        newFactor,
+        current.currencySymbol,
+      );
+
+      for (const [index, project] of projects.entries()) {
+        await tx.project.update({ where: { id: project.id }, data: { totalFeeMinor: plan.fees[index] } });
+      }
+      for (const [index, payment] of payments.entries()) {
+        await tx.payment.update({ where: { id: payment.id }, data: { amountMinor: plan.payments[index] } });
       }
     }
 

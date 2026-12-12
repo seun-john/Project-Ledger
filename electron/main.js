@@ -1,35 +1,57 @@
-const { app, BrowserWindow } = require('electron');
+const { app, BrowserWindow, dialog, shell } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { createServer } = require('http');
 const { parse } = require('url');
 const next = require('next');
+const { prepareDatabase } = require('./database');
 
 let mainWindow;
 
-// Handle Prisma Database copying
+// Copy the starter database on first run, back up the real one on later runs,
+// and point Prisma at it. Returns false (after telling the user) when the app
+// cannot safely start.
 function setupDatabase() {
-  const userDataPath = app.getPath('userData');
-  const dbPath = path.join(userDataPath, 'database.sqlite');
-  
-  if (!fs.existsSync(dbPath)) {
-    // Check if we're packaged and have extraResources, else use dev mode path
-    const templateDb = app.isPackaged 
-      ? path.join(process.resourcesPath, 'prisma', 'prod.db')
-      : path.join(app.getAppPath(), 'prisma', 'prod.db');
-      
-    if (fs.existsSync(templateDb)) {
-      console.log('Copying seed database from', templateDb, 'to', dbPath);
-      fs.copyFileSync(templateDb, dbPath);
-    } else {
-      console.warn('Template database not found at', templateDb);
-    }
-  } else {
-    console.log('Database already exists at', dbPath);
+  const templatePaths = app.isPackaged
+    ? [path.join(process.resourcesPath, 'prisma', 'prod.db')]
+    : [path.join(app.getAppPath(), 'prisma', 'prod.db')];
+
+  let result;
+  try {
+    result = prepareDatabase({
+      userDataPath: app.getPath('userData'),
+      templatePaths,
+      appVersion: app.getVersion(),
+    });
+  } catch (err) {
+    result = { ok: false, error: `The database could not be prepared: ${err.message}` };
   }
-  
-  // Set the environment variable for Prisma
-  process.env.DATABASE_URL = `file:${dbPath}`;
+
+  if (!result.ok) {
+    dialog.showErrorBox('Project Ledger cannot start', result.error);
+    return false;
+  }
+
+  for (const backup of result.backups) console.log('Backed up database to', backup);
+  process.env.DATABASE_URL = `file:${result.dbPath}`;
+  return true;
+}
+
+// Keep the window on the app itself: links to other sites open in the
+// default browser, and nothing can open new Electron windows.
+function lockDownNavigation(window, appOrigin) {
+  const openOutside = (url) => {
+    if (/^https?:\/\//i.test(url)) shell.openExternal(url);
+  };
+  window.webContents.setWindowOpenHandler(({ url }) => {
+    openOutside(url);
+    return { action: 'deny' };
+  });
+  window.webContents.on('will-navigate', (event, url) => {
+    if (appOrigin() && url.startsWith(appOrigin())) return;
+    event.preventDefault();
+    openOutside(url);
+  });
 }
 
 async function createWindow() {
@@ -44,6 +66,9 @@ async function createWindow() {
   });
 
   mainWindow.removeMenu(); // Remove default menu for a cleaner look
+
+  let appOrigin = null;
+  lockDownNavigation(mainWindow, () => appOrigin);
 
   // Start the Next.js custom server
   const dev = !app.isPackaged;
@@ -61,6 +86,7 @@ async function createWindow() {
 
     server.listen(0, '127.0.0.1', () => {
       const port = server.address().port;
+      appOrigin = `http://127.0.0.1:${port}`;
       console.log(`Next.js server listening on http://127.0.0.1:${port}`);
       mainWindow.loadURL(`http://127.0.0.1:${port}`);
     });
@@ -74,7 +100,10 @@ async function createWindow() {
 }
 
 app.whenReady().then(() => {
-  setupDatabase();
+  if (!setupDatabase()) {
+    app.quit();
+    return;
+  }
   createWindow();
 
   app.on('activate', function () {

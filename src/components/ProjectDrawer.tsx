@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { TRACKER_CONFIG } from "@/config/tracker.config";
-import { moneyInputStep } from "@/lib/money";
+import { AMOUNT_INPUT_PATTERN, parseAmountInput } from "@/lib/money";
 import { OverpaidBadge, PaymentBadge, StatusBadge } from "@/components/Badges";
 import type { CurrencySettings, ProjectDTO } from "@/lib/types";
 
@@ -59,17 +59,30 @@ export function ProjectDrawer({
     notesBaseline.current = project.notes;
   }, [project.id, project.notes]);
 
+  // React does not fire onBlur when the drawer unmounts, so closing with
+  // Escape while typing would drop the last notes edit. Save it on close too.
+  const notesDraft = useRef(notes);
+  notesDraft.current = notes;
+  const closeDrawer = useCallback(() => {
+    const draft = notesDraft.current;
+    if (draft !== notesBaseline.current) {
+      notesBaseline.current = draft;
+      void onSaveNotes(draft);
+    }
+    onClose();
+  }, [onClose, onSaveNotes]);
+
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape") closeDrawer();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, [closeDrawer]);
 
   const submitPayment = async (event: React.FormEvent) => {
     event.preventDefault();
-    const value = Number(amount);
+    const value = parseAmountInput(amount);
     if (!Number.isFinite(value) || value <= 0) return;
 
     const ok = await onAddPayment({
@@ -86,9 +99,12 @@ export function ProjectDrawer({
   };
 
   const saveNotesIfChanged = async () => {
-    if (notes === notesBaseline.current) return;
+    const previous = notesBaseline.current;
+    if (notes === previous) return;
+    // Mark as saved before the request so a close right after does not send it twice.
+    notesBaseline.current = notes;
     const ok = await onSaveNotes(notes);
-    if (ok) notesBaseline.current = notes;
+    if (!ok && notesBaseline.current === notes) notesBaseline.current = previous;
   };
 
   return (
@@ -98,7 +114,7 @@ export function ProjectDrawer({
           <div className="drawer-title">{project.clientName}</div>
           <div className="drawer-subtitle">{project.projectTitle}</div>
         </div>
-        <button type="button" className="btn-close" onClick={onClose} aria-label="Close panel">
+        <button type="button" className="btn-close" onClick={closeDrawer} aria-label="Close panel">
           ×
         </button>
       </div>
@@ -219,9 +235,10 @@ export function ProjectDrawer({
             <input
               id="payment-amount"
               name="amount"
-              type="number"
-              min="0"
-              step={moneyInputStep(currency)}
+              type="text"
+              inputMode="decimal"
+              pattern={AMOUNT_INPUT_PATTERN}
+              title="Digits, optionally with commas, e.g. 1,500,000"
               className="input input--sm"
               value={amount}
               onChange={(e) => setAmount(e.target.value)}

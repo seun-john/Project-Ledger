@@ -3,7 +3,14 @@ import type { DashboardMetrics } from "@/lib/types";
 export function MetricCards({ metrics }: { metrics: DashboardMetrics }) {
   const cards = [
     { label: "Active projects", value: metrics.activeProjects, hint: "across all stages" },
-    { label: "Outstanding balance", value: metrics.outstandingBalanceFmt, hint: "not yet collected" },
+    {
+      label: "Outstanding balance",
+      value: metrics.outstandingBalanceFmt,
+      hint:
+        metrics.owedOnCompletedMinor > 0
+          ? `incl. ${metrics.owedOnCompletedFmt} on completed work`
+          : "not yet collected",
+    },
     { label: "Due this week", value: metrics.dueThisWeek, hint: "next 7 days" },
     { label: "Overdue", value: metrics.overdue, hint: "past deadline" },
   ];

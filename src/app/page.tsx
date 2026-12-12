@@ -1,5 +1,6 @@
 import { TrackerApp } from "@/components/TrackerApp";
-import { computeMetrics, listProjects } from "@/lib/server/projects";
+import { computeMetrics } from "@/lib/metrics";
+import { listProjects } from "@/lib/server/projects";
 import { listStages } from "@/lib/server/stages";
 import { getAppSettings } from "@/lib/server/settings";
 

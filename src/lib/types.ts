@@ -76,6 +76,9 @@ export interface DashboardMetrics {
   activeProjects: number;
   outstandingBalanceMinor: number;
   outstandingBalanceFmt: string;
+  /** The part of the outstanding balance owed on projects already completed. */
+  owedOnCompletedMinor: number;
+  owedOnCompletedFmt: string;
   dueThisWeek: number;
   overdue: number;
 }

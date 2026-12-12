@@ -9,10 +9,11 @@
     "node": ">=20"
   },
   "scripts": {
-    "dev": "next dev",
+    "dev": "next dev -H 127.0.0.1",
     "build": "next build",
-    "start": "next start",
+    "start": "next start -H 127.0.0.1",
     "typecheck": "tsc --noEmit",
+    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./test/register.mjs --test \"test/**/*.test.*\"",
     "setup": "prisma generate && prisma db push && prisma db seed",
     "db:push": "prisma db push",
     "db:seed": "prisma db seed",
@@ -20,14 +21,15 @@
     "db:studio": "prisma studio",
     "db:reset": "prisma db push --force-reset && prisma db seed",
     "electron:dev": "electron .",
-    "electron:build": "npm run build && electron-builder"
+    "electron:template-db": "node scripts/make-template-db.mjs",
+    "electron:build": "npm run electron:template-db && npm run build && electron-builder"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
   },
   "dependencies": {
-    "@prisma/client": "^6.7.0",
-    "next": "^15.3.0",
+    "@prisma/client": "^6.19.3",
+    "next": "^15.5.29",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "zod": "^3.24.0"
@@ -36,10 +38,10 @@
     "@types/node": "^22.15.0",
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
-    "concurrently": "^10.0.4",
-    "electron": "^43.3.0",
-    "electron-builder": "^26.15.3",
-    "prisma": "^6.7.0",
+    "concurrently": "^10.1.0",
+    "electron": "^43.9.2",
+    "electron-builder": "^26.18.1",
+    "prisma": "^6.19.3",
     "tsx": "^4.19.0",
     "typescript": "^5.8.0"
   },
@@ -56,7 +58,13 @@
       "!node_modules/**/*.md",
       "!src/**/*",
       "!.next/cache/**/*",
-      "!dist/**/*"
+      "!dist/**/*",
+      "!prisma/*.db",
+      "!prisma/*.db-journal",
+      "!.env",
+      "!.env*.local",
+      "!test/**/*",
+      "!scripts/**/*"
     ],
     "extraResources": [
       {

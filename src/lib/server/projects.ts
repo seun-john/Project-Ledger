@@ -7,11 +7,10 @@ import {
   computePaidPercent,
   computePaymentStatus,
 } from "@/lib/compute";
-import { TRACKER_CONFIG } from "@/config/tracker.config";
-import { formatDate, parseDateOnly, toDateInputValue, daysUntil } from "@/lib/dates";
-import { formatMoney, toMinor } from "@/lib/money";
+import { formatDate, parseDateOnly, toDateInputValue } from "@/lib/dates";
+import { formatMoney, toStorableMinor } from "@/lib/money";
 import { getAppSettings } from "@/lib/server/settings";
-import type { CurrencySettings, DashboardMetrics, ProjectDTO } from "@/lib/types";
+import type { CurrencySettings, ProjectDTO } from "@/lib/types";
 
 export class NotFoundError extends Error {
   constructor(what = "Project") {
@@ -108,31 +107,6 @@ export async function listProjects(
     });
 }
 
-/** The four dashboard cards. Completed projects are excluded from all of them. */
-export function computeMetrics(
-  projects: ProjectDTO[],
-  currency: CurrencySettings,
-  now: Date = new Date(),
-): DashboardMetrics {
-  const active = projects.filter((p) => p.status !== "Completed");
-
-  // Overpayments on one project must not cancel out what another client owes.
-  const outstandingBalanceMinor = active.reduce((sum, p) => sum + Math.max(0, p.balanceMinor), 0);
-
-  const dueThisWeek = active.filter((p) => {
-    const days = daysUntil(parseDateOnly(p.nextDeadline), now);
-    return days !== null && days >= 0 && days <= TRACKER_CONFIG.dueThisWeekDays;
-  }).length;
-
-  return {
-    activeProjects: active.length,
-    outstandingBalanceMinor,
-    outstandingBalanceFmt: formatMoney(outstandingBalanceMinor, currency),
-    dueThisWeek,
-    overdue: active.filter((p) => p.status === "Overdue").length,
-  };
-}
-
 export interface ProjectInput {
   clientName: string;
   clientContact: string;
@@ -154,7 +128,7 @@ function toWriteData(input: ProjectInput, currency: CurrencySettings) {
     projectTitle: input.projectTitle.trim(),
     serviceType: input.serviceType,
     stageId: input.stageId,
-    totalFeeMinor: toMinor(input.totalFee, currency),
+    totalFeeMinor: toStorableMinor(input.totalFee, currency),
     startDate: parseDateOnly(input.startDate),
     nextDeadline: parseDateOnly(input.nextDeadline),
     defenceDate: parseDateOnly(input.defenceDate),
@@ -193,7 +167,7 @@ export async function updateProject(id: string, input: Partial<ProjectInput>): P
   if (input.projectTitle !== undefined) data.projectTitle = input.projectTitle.trim();
   if (input.serviceType !== undefined) data.serviceType = input.serviceType;
   if (input.stageId !== undefined) data.stageId = input.stageId;
-  if (input.totalFee !== undefined) data.totalFeeMinor = toMinor(input.totalFee, settings.currency);
+  if (input.totalFee !== undefined) data.totalFeeMinor = toStorableMinor(input.totalFee, settings.currency);
   if (input.startDate !== undefined) data.startDate = parseDateOnly(input.startDate);
   if (input.nextDeadline !== undefined) data.nextDeadline = parseDateOnly(input.nextDeadline);
   if (input.defenceDate !== undefined) data.defenceDate = parseDateOnly(input.defenceDate);
@@ -226,7 +200,7 @@ export async function addPayment(projectId: string, input: PaymentInput): Promis
   await prisma.payment.create({
     data: {
       projectId,
-      amountMinor: toMinor(input.amount, settings.currency),
+      amountMinor: toStorableMinor(input.amount, settings.currency),
       date: parseDateOnly(input.date) ?? new Date(),
       method: input.method,
       note: input.note.trim(),
