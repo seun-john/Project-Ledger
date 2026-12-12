@@ -18,9 +18,20 @@ const COLUMNS = [
   "Notes",
 ] as const;
 
+/**
+ * Quotes a cell for CSV. Text starting with = + - @ (or a tab/carriage return)
+ * gets a leading apostrophe so Excel and other spreadsheets show it as text
+ * instead of running it as a formula. Numbers are left alone so negative
+ * balances still sum.
+ */
 function escapeCell(value: string | number): string {
-  const text = String(value ?? "");
+  let text = String(value ?? "");
+  if (typeof value === "string" && /^[=+\-@\t\r]/.test(text)) text = `'${text}`;
   return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+}
+
+function toCsv(rows: ReadonlyArray<ReadonlyArray<string | number>>): string {
+  return rows.map((row) => row.map(escapeCell).join(",")).join("\r\n");
 }
 
 /**
@@ -46,5 +57,22 @@ export function projectsToCsv(projects: ProjectDTO[], currency: CurrencySettings
     p.notes.replace(/\r?\n/g, " "),
   ]);
 
-  return [COLUMNS, ...rows].map((row) => row.map(escapeCell).join(",")).join("\r\n");
+  return toCsv([COLUMNS, ...rows]);
+}
+
+const PAYMENT_COLUMNS = ["Client", "Project title", "Payment date", "Amount", "Method", "Note"] as const;
+
+/** Every recorded payment, one per row, so the payment history can be kept or audited. */
+export function paymentsToCsv(projects: ProjectDTO[], currency: CurrencySettings): string {
+  const rows = projects.flatMap((p) =>
+    p.payments.map((payment) => [
+      p.clientName,
+      p.projectTitle,
+      payment.date,
+      toMajor(payment.amountMinor, currency),
+      payment.method,
+      payment.note.replace(/\r?\n/g, " "),
+    ]),
+  );
+  return toCsv([PAYMENT_COLUMNS, ...rows]);
 }

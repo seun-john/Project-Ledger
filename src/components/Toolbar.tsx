@@ -51,6 +51,9 @@ export function Toolbar({ view, onViewChange, search, onSearchChange }: Props) {
         <a className="btn btn-outline" href="/api/export/csv" download>
           Export CSV
         </a>
+        <a className="btn btn-outline" href="/api/export/payments-csv" download>
+          Export payments
+        </a>
       </div>
     </div>
   );
