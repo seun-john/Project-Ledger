@@ -1,5 +1,6 @@
 import { TRACKER_CONFIG } from "@/config/tracker.config";
 import { prisma } from "@/lib/prisma";
+import { findDuplicateStageName } from "@/lib/stage-names";
 import { getActorContext, ownerScope } from "@/lib/tenancy";
 import type { StageDTO } from "@/lib/types";
 
@@ -9,6 +10,13 @@ export class StageInUseError extends Error {
       `"${stageName}" still has ${projectCount} project(s) in it. Move or delete those projects before removing this stage.`,
     );
     this.name = "StageInUseError";
+  }
+}
+
+export class DuplicateStageError extends Error {
+  constructor(public stageName: string) {
+    super(`There are two stages called "${stageName}". Give each stage a different name.`);
+    this.name = "DuplicateStageError";
   }
 }
 
@@ -73,6 +81,9 @@ export async function saveStages(input: StageInput[]): Promise<StageDTO[]> {
     .filter((s) => s.name.length > 0);
 
   if (named.length === 0) throw new LastStageError();
+
+  const duplicate = findDuplicateStageName(named.map((s) => s.name));
+  if (duplicate) throw new DuplicateStageError(duplicate);
 
   const existing = await prisma.stage.findMany({
     where: scope,

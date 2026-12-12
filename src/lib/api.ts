@@ -3,7 +3,7 @@ import { ZodError } from "zod";
 import { AmountTooLargeError } from "@/lib/money";
 import { RescaleError } from "@/lib/rescale";
 import { NotFoundError } from "@/lib/server/projects";
-import { LastStageError, StageInUseError } from "@/lib/server/stages";
+import { DuplicateStageError, LastStageError, StageInUseError } from "@/lib/server/stages";
 
 /**
  * Turns the errors the service layer throws into responses the UI can show
@@ -20,7 +20,12 @@ export function errorResponse(error: unknown): NextResponse {
   if (error instanceof AmountTooLargeError) {
     return NextResponse.json({ error: error.message }, { status: 400 });
   }
-  if (error instanceof StageInUseError || error instanceof LastStageError || error instanceof RescaleError) {
+  if (
+    error instanceof StageInUseError ||
+    error instanceof LastStageError ||
+    error instanceof DuplicateStageError ||
+    error instanceof RescaleError
+  ) {
     return NextResponse.json({ error: error.message }, { status: 409 });
   }
 
