@@ -8,7 +8,7 @@ import {
   computePaymentStatus,
 } from "@/lib/compute";
 import { formatDate, parseDateOnly, toDateInputValue } from "@/lib/dates";
-import { formatMoney, toMinor } from "@/lib/money";
+import { formatMoney, toStorableMinor } from "@/lib/money";
 import { getAppSettings } from "@/lib/server/settings";
 import type { CurrencySettings, ProjectDTO } from "@/lib/types";
 
@@ -128,7 +128,7 @@ function toWriteData(input: ProjectInput, currency: CurrencySettings) {
     projectTitle: input.projectTitle.trim(),
     serviceType: input.serviceType,
     stageId: input.stageId,
-    totalFeeMinor: toMinor(input.totalFee, currency),
+    totalFeeMinor: toStorableMinor(input.totalFee, currency),
     startDate: parseDateOnly(input.startDate),
     nextDeadline: parseDateOnly(input.nextDeadline),
     defenceDate: parseDateOnly(input.defenceDate),
@@ -167,7 +167,7 @@ export async function updateProject(id: string, input: Partial<ProjectInput>): P
   if (input.projectTitle !== undefined) data.projectTitle = input.projectTitle.trim();
   if (input.serviceType !== undefined) data.serviceType = input.serviceType;
   if (input.stageId !== undefined) data.stageId = input.stageId;
-  if (input.totalFee !== undefined) data.totalFeeMinor = toMinor(input.totalFee, settings.currency);
+  if (input.totalFee !== undefined) data.totalFeeMinor = toStorableMinor(input.totalFee, settings.currency);
   if (input.startDate !== undefined) data.startDate = parseDateOnly(input.startDate);
   if (input.nextDeadline !== undefined) data.nextDeadline = parseDateOnly(input.nextDeadline);
   if (input.defenceDate !== undefined) data.defenceDate = parseDateOnly(input.defenceDate);
@@ -200,7 +200,7 @@ export async function addPayment(projectId: string, input: PaymentInput): Promis
   await prisma.payment.create({
     data: {
       projectId,
-      amountMinor: toMinor(input.amount, settings.currency),
+      amountMinor: toStorableMinor(input.amount, settings.currency),
       date: parseDateOnly(input.date) ?? new Date(),
       method: input.method,
       note: input.note.trim(),

@@ -31,3 +31,23 @@ export function formatMoney(minor: number, currency: CurrencySettings = DEFAULT_
 export function moneyInputStep(currency: CurrencySettings): number {
   return 1 / currency.minorUnitsPerMajor;
 }
+
+/** Largest amount the database's money columns (32-bit integers) can hold. */
+export const MAX_STORABLE_MINOR = 2_147_483_647;
+
+export class AmountTooLargeError extends Error {
+  constructor(currency: CurrencySettings) {
+    super(
+      `Amounts above ${formatMoney(MAX_STORABLE_MINOR, currency)} cannot be stored. ` +
+        "Split the fee into smaller projects or payments.",
+    );
+    this.name = "AmountTooLargeError";
+  }
+}
+
+/** Like toMinor, but refuses amounts the database cannot hold. */
+export function toStorableMinor(major: number, currency: CurrencySettings = DEFAULT_CURRENCY): number {
+  const minor = toMinor(major, currency);
+  if (Math.abs(minor) > MAX_STORABLE_MINOR) throw new AmountTooLargeError(currency);
+  return minor;
+}
