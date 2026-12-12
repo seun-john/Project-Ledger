@@ -30,7 +30,11 @@ registerHooks({
     }
     if (candidate) {
       const resolved = withExtension(candidate);
-      if (resolved) return nextResolve(pathToFileURL(resolved).href, context);
+      if (resolved && resolved !== candidate) {
+        const isRequire = context.conditions?.includes("require");
+        return nextResolve(isRequire ? resolved : pathToFileURL(resolved).href, context);
+      }
+      if (resolved && specifier.startsWith("@/")) return nextResolve(pathToFileURL(resolved).href, context);
     }
     return nextResolve(specifier, context);
   },

@@ -21,7 +21,8 @@
     "db:studio": "prisma studio",
     "db:reset": "prisma db push --force-reset && prisma db seed",
     "electron:dev": "electron .",
-    "electron:build": "npm run build && electron-builder"
+    "electron:template-db": "node scripts/make-template-db.mjs",
+    "electron:build": "npm run electron:template-db && npm run build && electron-builder"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
@@ -57,7 +58,13 @@
       "!node_modules/**/*.md",
       "!src/**/*",
       "!.next/cache/**/*",
-      "!dist/**/*"
+      "!dist/**/*",
+      "!prisma/*.db",
+      "!prisma/*.db-journal",
+      "!.env",
+      "!.env*.local",
+      "!test/**/*",
+      "!scripts/**/*"
     ],
     "extraResources": [
       {
